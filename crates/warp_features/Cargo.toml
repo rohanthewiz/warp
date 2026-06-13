@@ -8,6 +8,9 @@ license.workspace = true
 
 [features]
 integration_tests = []
+# Hard-disables AI, cloud, and login-related feature flags regardless of
+# runtime state. Used by the stripped-down `warp-lite` binary target.
+lite = []
 test-util = []
 
 [dependencies]

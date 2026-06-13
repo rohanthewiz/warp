@@ -1,5 +1,15 @@
 #![allow(clippy::doc_lazy_continuation)]
 
+// `lite` builds must not include any of the AI/cloud default features. Cargo
+// unions features across all binaries built in one invocation, so building
+// `warp-lite` together with another binary's default features would silently
+// re-enable AI. Catch that here rather than shipping a poisoned lite build.
+#[cfg(all(feature = "lite", feature = "agent_mode"))]
+compile_error!(
+    "the `lite` feature requires building with --no-default-features, e.g. \
+     `cargo build -p warp --bin warp-lite --no-default-features --features lite`"
+);
+
 mod ai;
 mod alloc;
 mod antivirus;

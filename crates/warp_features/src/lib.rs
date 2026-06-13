@@ -977,6 +977,58 @@ pub const RELEASE_FLAGS: &[FeatureFlag] = &[
 /// Flags that we want to allow to switch at runtime (assuming RuntimeFeatureFlags is set)
 pub const RUNTIME_FEATURE_FLAGS: &[FeatureFlag] = &[FeatureFlag::LocalClaudeCodexChildHarnesses];
 
+/// Flags that are unconditionally disabled in `lite` builds (the stripped-down
+/// `warp-lite` binary target). These take precedence over user preferences,
+/// global flag state, and server-driven experiments, so no runtime path can
+/// re-enable AI, cloud, or login-driven functionality in a lite build.
+#[cfg(feature = "lite")]
+pub const LITE_DISABLED_FLAGS: &[FeatureFlag] = &[
+    // AI / agents
+    FeatureFlag::AgentMode,
+    FeatureFlag::AgentView,
+    FeatureFlag::AgentPredict,
+    FeatureFlag::AgentOnboarding,
+    FeatureFlag::AgentModeAnalytics,
+    FeatureFlag::AgentSharedSessions,
+    FeatureFlag::AmbientAgentsCommandLine,
+    FeatureFlag::AmbientAgentsImageUpload,
+    FeatureFlag::AmbientAgentsRTC,
+    FeatureFlag::ScheduledAmbientAgents,
+    // Cloud agents
+    FeatureFlag::CloudMode,
+    FeatureFlag::CloudModeFromLocalSession,
+    FeatureFlag::CloudModeHostSelector,
+    FeatureFlag::CloudModeImageContext,
+    FeatureFlag::CloudModeSetupV2,
+    FeatureFlag::CloudModeInputV2,
+    // Codebase indexing / embeddings
+    FeatureFlag::FullSourceCodeEmbedding,
+    FeatureFlag::CodebaseIndexPersistence,
+    FeatureFlag::CodebaseIndexSpeedbump,
+    FeatureFlag::RemoteCodebaseIndexing,
+    FeatureFlag::CrossRepoContext,
+    // MCP
+    FeatureFlag::McpServer,
+    FeatureFlag::McpOauth,
+    FeatureFlag::FileBasedMcp,
+    // AI analytics
+    FeatureFlag::GlobalAIAnalyticsBanner,
+    FeatureFlag::GlobalAIAnalyticsCollection,
+    // Cloud / sharing / login
+    FeatureFlag::CreatingSharedSessions,
+    FeatureFlag::ViewingSharedSessions,
+    FeatureFlag::SessionSharingAcls,
+    FeatureFlag::SharedWithMe,
+    FeatureFlag::ForceLogin,
+    // Server-driven runtime flag toggling
+    FeatureFlag::RuntimeFeatureFlags,
+    // Update / changelog / onboarding surfaces
+    FeatureFlag::Autoupdate,
+    FeatureFlag::Changelog,
+    FeatureFlag::WelcomeTab,
+    FeatureFlag::GetStartedTab,
+];
+
 impl FeatureFlag {
     pub fn is_enabled(&self) -> bool {
         #[cfg(all(debug_assertions, not(feature = "test-util")))]
@@ -986,6 +1038,13 @@ impl FeatureFlag {
                 FEATURES_INITIALIZED.load(Ordering::Relaxed),
                 "Tried to check FeatureFlag::{self:?} before feature flags were initialized"
             );
+        }
+
+        // Lite builds hard-disable AI/cloud/login flags; nothing (user
+        // preferences, server experiments, runtime toggles) can re-enable them.
+        #[cfg(feature = "lite")]
+        if LITE_DISABLED_FLAGS.contains(self) {
+            return false;
         }
 
         overrides::get_override(*self)

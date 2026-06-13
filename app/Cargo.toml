@@ -22,6 +22,15 @@ name = "warp-oss"
 path = "src/bin/oss.rs"
 test = false
 
+# Stripped-down build with no AI, cloud, login, or telemetry functionality.
+# Must be built with --no-default-features, e.g.:
+#   cargo build -p warp --bin warp-lite --no-default-features --features lite
+[[bin]]
+name = "warp-lite"
+path = "src/bin/lite.rs"
+required-features = ["lite"]
+test = false
+
 [[bin]]
 name = "warp"
 path = "src/bin/local.rs"
@@ -757,6 +766,53 @@ inline_ssh_banner = []
 kitty_images = []
 kitty_keyboard_protocol = []
 ligatures = []
+# The feature set for the stripped-down `warp-lite` binary: the core terminal
+# (blocks, input editor, completions, tabs/panes, themes, workflows) with all
+# AI, cloud, login, and telemetry functionality excluded. Build it with
+# --no-default-features so none of the AI/cloud defaults leak in; lib.rs has a
+# compile_error guard enforcing this. `warp_core/lite` additionally hard-pins
+# the AI/cloud/login runtime feature flags off (see warp_features).
+lite = [
+    "warp_core/lite",
+    # Core terminal UX
+    "classic_completions",
+    "force_classic_completions",
+    "settings_file",
+    "shell_selector",
+    "minimalist_ui",
+    "full_screen_zen_mode",
+    "ligatures",
+    "rect_selection",
+    "render_continuous_block_selections_with_single_border",
+    "kitty_images",
+    "kitty_keyboard_protocol",
+    "trim_trailing_blank_lines",
+    "validate_autosuggestions",
+    "clear_autosuggestion_on_escape",
+    "richtext_multiselect",
+    "ui_zoom",
+    # Tabs & panes
+    "tab_close_button_on_left",
+    "new_tab_styling",
+    "vertical_tabs",
+    "tab_configs",
+    "directory_tab_colors",
+    "undo_closed_panes",
+    # Workflows & command palette
+    "workflow_aliases",
+    "dynamic_workflow_enums",
+    "command_palette_file_search",
+    # Code/file viewing extras (non-AI)
+    "file_tree",
+    "vim_code_editor",
+    "code_find_replace",
+    "tabbed_editor_view",
+    "allow_opening_file_links_using_editor_env",
+    "markdown_tables",
+    "markdown_mermaid",
+    # Boot straight into the terminal with no login screen
+    "skip_firebase_anonymous_user",
+]
 trim_trailing_blank_lines = []
 cli_agent_rich_input = []
 list_skills = []

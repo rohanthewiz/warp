@@ -8,6 +8,7 @@ license.workspace = true
 [features]
 crash_reporting = ["dep:sentry", "dep:sentry-log"]
 integration_tests = []
+lite = ["warp_features/lite"]
 local_fs = []
 release_bundle = []
 test-util = ["dep:mockito", "warp_features/test-util"]

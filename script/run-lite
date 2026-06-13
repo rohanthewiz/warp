@@ -1,0 +1,19 @@
+#!/bin/bash
+#
+# Build and run Warp Lite: the stripped-down build with no AI, cloud, login,
+# or telemetry functionality.
+#
+# The lite binary must be built with --no-default-features so that none of the
+# AI/cloud default features are unioned in (lib.rs enforces this with a
+# compile_error). This script owns that invocation so nobody has to remember
+# it. Extra arguments are forwarded to cargo, e.g.:
+#
+#   ./script/run-lite --release
+#   ./script/run-lite -- --help        # args after `--` go to the app
+
+set -e
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")"/.. && pwd)"
+cd "${REPO_ROOT}"
+
+exec cargo run -p warp --bin warp-lite --no-default-features --features lite "$@"
