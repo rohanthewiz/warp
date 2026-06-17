@@ -88,6 +88,10 @@ impl Input {
                 )
                 .finish(),
         );
+        // The AI input toolbar (model picker, @-context, slash menu, A toggle, etc.) is pure
+        // AI scaffolding. In `warp-lite` (ai feature off) it is never mounted, so it isn't
+        // rendered and is not in the element/dispatch tree — it receives no focus or keystrokes.
+        #[cfg(feature = "ai")]
         column.add_child(ChildView::new(&self.universal_developer_input_button_bar).finish());
 
         if matches!(input_mode, InputMode::PinnedToTop) {
