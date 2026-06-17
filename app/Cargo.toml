@@ -468,13 +468,19 @@ embed-resource = "3.0"
 
 # Note that we support channel-specific enables for these features
 [features]
+# Master switch for all AI functionality (the in-app `ai` module, agent mode,
+# cloud agents, MCP, etc.). On in every normal build via `default`; OFF in the
+# `warp-lite` build, which is how AI gets compiled/initialized out. Every
+# AI-implying feature below pulls this in, so `ai` can never be off while an AI
+# consumer feature is on. See the `compile_error!` guard in src/lib.rs.
+ai = []
 ai_resume_button = []
 autoupdate = []
 figma_detection = []
 bundled_skills = []
 supergrok = []
-agent_mode = []
-agent_mode_computer_use = []
+agent_mode = ["ai"]
+agent_mode_computer_use = ["ai"]
 agent_mode_debug = []
 agent_mode_primary_xml = []
 agent_mode_pre_plan_xml = []
@@ -506,6 +512,7 @@ creating_shared_sessions = []
 cross_repo_context = []
 codebase_index_persistence = ["full_source_code_embedding"]
 default = [
+    "ai",
     "agent_mode",
     "viewing_shared_sessions",
     "render_continuous_block_selections_with_single_border",
@@ -836,8 +843,8 @@ local_fs = [
 log_expensive_frames_in_sentry = []
 markdown_tables = []
 markdown_mermaid = []
-mcp_server = []
-mcp_oauth = []
+mcp_server = ["ai"]
+mcp_oauth = ["ai"]
 mcp_debugging_ids = []
 notebook_parameter = []
 oz_changelog_updates = []
@@ -991,7 +998,7 @@ global_search = []
 file_and_diff_set_comments = []
 revert_to_checkpoints = []
 rewind_slash_command = []
-agent_view = []
+agent_view = ["ai"]
 agent_view_block_context = ["agent_view"]
 warp_managed_secrets = []
 v4a_file_diffs = []
@@ -1003,7 +1010,7 @@ ambient_agents_rtc = []
 team_api_keys = []
 named_agents = []
 classic_completions = []
-cloud_mode = []
+cloud_mode = ["ai"]
 cloud_mode_from_local_session = []
 cloud_mode_image_context = []
 force_classic_completions = []

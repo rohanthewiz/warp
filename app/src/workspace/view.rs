@@ -101,7 +101,11 @@ use warpui::platform::{
     Cursor, FilePickerConfiguration, FullscreenState, SystemTheme, TerminationMode,
 };
 use warpui::text_layout::ClipConfig;
-use warpui::ui_components::button::{Button, ButtonVariant};
+use warpui::ui_components::button::Button;
+// `ButtonVariant` is only used by the sign-in/sign-up render methods, which are
+// compiled out in lite builds.
+#[cfg(not(feature = "lite"))]
+use warpui::ui_components::button::ButtonVariant;
 use warpui::ui_components::components::{Coords, UiComponent, UiComponentStyles};
 use warpui::windowing::state::ApplicationStage;
 use warpui::windowing::{StateEvent, WindowManager};
@@ -20199,6 +20203,9 @@ impl Workspace {
 
     /// Adds the configurable right-side toolbar items plus the fixed controls
     /// (update pill, offline indicator, avatar, etc.) that are not configurable.
+    // `is_web_anonymous_user` is only read by login/AI controls that are
+    // compiled out in lite builds.
+    #[cfg_attr(feature = "lite", allow(unused_variables))]
     fn add_configurable_right_side_tab_bar_controls(
         &self,
         target: &mut Flex,
@@ -20231,7 +20238,10 @@ impl Workspace {
             }
         }
 
-        // Legacy AI assistant button (non-agent-mode only)
+        // Legacy AI assistant button (non-agent-mode only). Gated on `!AgentMode`,
+        // which is pinned off in lite — so it must be compiled out by the `ai`
+        // feature, otherwise it would render in the AI-free build.
+        #[cfg(feature = "ai")]
         if is_online
             && !FeatureFlag::AgentMode.is_enabled()
             && !is_web_anonymous_user
@@ -20273,6 +20283,9 @@ impl Workspace {
             );
         }
 
+        // Login UI: warp-lite runs permanently logged out and strips auth, so
+        // the sign-in / sign-up entry points are compiled out there.
+        #[cfg(not(feature = "lite"))]
         if self.auth_state.is_anonymous_or_logged_out()
             && !FeatureFlag::OpenWarpNewSettingsModes.is_enabled()
         {
@@ -20714,6 +20727,7 @@ impl Workspace {
         .finish()
     }
 
+    #[cfg(not(feature = "lite"))]
     fn render_web_anonymous_user_sign_in_button(
         &self,
         appearance: &Appearance,
@@ -20758,6 +20772,7 @@ impl Workspace {
         .finish()
     }
 
+    #[cfg(not(feature = "lite"))]
     fn render_anonymous_sign_up_user_button(&self, appearance: &Appearance) -> Box<dyn Element> {
         let default_styles = UiComponentStyles {
             font_color: Some(appearance.theme().active_ui_text_color().into()),
@@ -20837,6 +20852,7 @@ impl Workspace {
         Align::new(hoverable.finish()).finish()
     }
 
+    #[cfg(feature = "ai")]
     fn render_legacy_warp_ai_entrypoint_button(&self, appearance: &Appearance) -> Box<dyn Element> {
         let (icon, action, label) = (
             icons::Icon::AiAssistant,

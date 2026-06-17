@@ -832,9 +832,16 @@ impl View for UniversalDeveloperInputButtonBar {
                 buttons = buttons.with_child(ChildView::new(&self.mic_button).finish());
             }
 
-            buttons = buttons.with_child(ChildView::new(&self.at_button).finish());
+            // The `@` (attach context) button is an AI affordance; omit it in
+            // builds without the `ai` feature (e.g. warp-lite).
+            #[cfg(feature = "ai")]
+            {
+                buttons = buttons.with_child(ChildView::new(&self.at_button).finish());
+            }
 
             // Viewers cannot attach files in shared sessions at this point.
+            // File attach is an AI context affordance, so it's `ai`-gated too.
+            #[cfg(feature = "ai")]
             if !self
                 .terminal_model
                 .lock()
@@ -844,8 +851,11 @@ impl View for UniversalDeveloperInputButtonBar {
                 buttons = buttons.with_child(ChildView::new(&self.file_button).finish());
             }
 
-            let show_model_selector = FeatureFlag::ProfilesDesignRevamp.is_enabled()
-                || *SessionSettings::as_ref(app).show_model_selectors_in_prompt;
+            // The model selector is AI-only; `cfg!` keeps `model_selector_element`
+            // "used" in lite (no unused-variable warning) while never rendering it.
+            let show_model_selector = cfg!(feature = "ai")
+                && (FeatureFlag::ProfilesDesignRevamp.is_enabled()
+                    || *SessionSettings::as_ref(app).show_model_selectors_in_prompt);
             if show_model_selector {
                 buttons = buttons
                     .with_child(create_divider())

@@ -10,6 +10,15 @@ compile_error!(
      `cargo build -p warp --bin warp-lite --no-default-features --features lite`"
 );
 
+// `ai` is the master switch for all AI functionality and is mutually exclusive
+// with `lite`. Every AI-implying feature pulls in `ai`, so this catches any AI
+// feature leaking into a lite build (not just `agent_mode`).
+#[cfg(all(feature = "lite", feature = "ai"))]
+compile_error!(
+    "the `lite` feature is incompatible with `ai`; build with --no-default-features, e.g. \
+     `cargo build -p warp --bin warp-lite --no-default-features --features lite`"
+);
+
 mod ai;
 mod alloc;
 mod antivirus;
