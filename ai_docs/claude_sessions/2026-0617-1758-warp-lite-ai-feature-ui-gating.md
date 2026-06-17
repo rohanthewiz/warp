@@ -141,3 +141,85 @@ running warp-lite GUI instance was left open for the user.)
   from the binary). Also folds in the input-bar rework. Good Workflow/parallel-agent
   candidate.
 - **Plan C** (defer): graphql/cloud-object removal.
+
+---
+
+## Continuation — 2026-06-17 (later): Plan B measured, then AI toolbar gated
+
+Picked up with "Start Plan B." Did the recon experiment that grounds the whole
+carve-out, then the user pivoted to a cheaper UI win.
+
+### Plan B empirically measured (then deferred)
+Ran the decisive experiment: cfg-gated `mod ai` off (`#[cfg(feature = "ai")] mod
+ai;` + `#[cfg(not)] mod ai_stubs; use ai_stubs as ai;`) against an **empty**
+`ai_stubs`, then `cargo check -p warp --bin warp-lite --no-default-features
+--features lite`.
+
+- Result: **893 errors**. The residual always-compiled `crate::ai::` surface that
+  survives lite's *existing* flag-gating is ~40 types/models: `blocklist` (84,
+  incl. `BlocklistAIHistoryModel`, `agent_view::AgentViewController`),
+  `agent::conversation` (`AIConversationId`/`ServerConversationToken`/
+  `ConversationStatus`, 46+), `AIRequestUsageModel` (34), `llms`
+  (`LLMPreferences`/`LLMModelHost`), `ambient_agents` (`AmbientAgentTaskId`),
+  `persisted_workspace` (`PersistedWorkspace`/`LspTask`),
+  `agent_conversations_model`, `active_agent_views_model`, `mcp`,
+  `execution_profiles`, `cloud_environments`, `harness_availability`, `skills`,
+  `facts`, `document`, `cloud_agent_settings`, etc.
+- Full picture: **1102** `crate::ai::` refs across **321** consumer files (top:
+  `terminal/view.rs` 45, `workspace/view.rs` 40, `terminal/input.rs` 32).
+- Conclusion: the stub shim must replicate a LARGE inert API surface (types in
+  struct fields / fn sigs + singleton models with called methods), iteratively
+  (each stub layer surfaces 2nd-order method/field errors). Confirmed as a real
+  multi-PR effort / good Workflow candidate. **Scaffolding fully reverted**
+  (working tree clean) before doing the toolbar work.
+
+User decision (via Q&A): defer the binary shrink; instead "just disable the input
+toolbar — hide it from view and ensure no keystrokes go to it."
+
+### What landed — commit `964e0ca5` (AI input toolbar gated out of lite)
+The `UniversalDeveloperInputButtonBar` (bottom AI bar: model picker, @-context,
+slash menu, `A` Terminal/Agent toggle) has exactly **one element mount**:
+`column.add_child(ChildView::new(&self.universal_developer_input_button_bar)
+.finish())` in **`app/src/terminal/input/universal.rs:91`**
+(`render_universal_developer_input`). Gated that single statement with
+`#[cfg(feature = "ai")]`.
+
+- In lite the bar is never added to the element tree → not rendered, not in the
+  focus/dispatch tree → no keystrokes or dispatched actions reach it. Satisfies
+  the literal ask.
+- The field stays **constructed** (`input.rs:2288`); its ~8 `.update()` call
+  sites + the `view.rs` getter usages still compile → **no cascade, no
+  unused-field/import warning** (`ChildView` still used for `agent_status_view`).
+- **UI/runtime change only — does NOT shrink the binary** (`mod ai` still
+  compiles). Removes only a handful of the 893 consumer refs.
+
+Mount-site recon notes (carry forward): the bar's field has 15 usages in
+`input.rs` but they're all state `.update()` calls (set_at_button_disabled,
+set_is_in_active_terminal, set_voice_is_listening, segmented-control disabled,
+udi_hovered, is_profile_model_selector_open) — NOT renders. `input.rs`'s own
+render methods (`render_input_box`, etc.) never mount it; `terminal/view.rs` only
+uses the getter for `.update()`. The ONLY `ChildView` mount of the bar in the
+whole app is `universal.rs:91`.
+
+### Verification
+- `cargo check` **lite** (`--no-default-features --features lite`): exit 0,
+  **0 errors / 0 warnings**.
+- `cargo check` **oss** (default, `ai` on): exit 0 — non-lite build unchanged.
+- `./script/run-lite` → GUI window opened & active (`active window changed:
+  Some(WindowId(0))`, `application did become active`), terminal editor handling
+  input (`EditorAction::ClearMarkedText`, `InputBuffer hook`), **no panic**.
+  Runtime truth read from `~/Library/Logs/warp-lite.log` (screencapture still
+  blocked → user does the visual confirm).
+
+### Working tree at continuation end
+```
+On branch warp-lite-target
+?? ai_docs/
+```
+Toolbar commit `964e0ca5` landed on top of `df6dea86`/`1e60d076`. `ai_docs/`
+(these notes) still untracked. warp-lite GUI left running for the user.
+
+### Next steps (unchanged)
+- **Plan B** remains the only path to a smaller binary (the 893-error stub
+  carve-out, deferred). Good Workflow/parallel-agent candidate.
+- Optional: gate the Tools Panel button. **Plan C** (defer): graphql/cloud.
