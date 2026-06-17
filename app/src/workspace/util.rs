@@ -26,6 +26,7 @@ pub(super) struct WorkspaceMouseStates {
     pub(super) banner_button: MouseStateHandle,
     pub(super) banner_secondary_button: MouseStateHandle,
     pub(super) more_info_banner_button: MouseStateHandle,
+    #[cfg_attr(feature = "lite", allow(dead_code))]
     pub(super) resource_center_icon: MouseStateHandle,
     // Consumed only by AI / login UI that is compiled out in lite builds.
     #[cfg_attr(feature = "lite", allow(dead_code))]

@@ -73,7 +73,9 @@ impl HeaderToolbarItemKind {
                     && FeatureFlag::AgentManagementView.is_enabled()
                     && !is_web_anonymous_user
             }
-            Self::CodeReview => cfg!(feature = "local_fs"),
+            // Lite excludes all code-review feature flags, so the panel it opens
+            // is inert there — drop the toolbar button too.
+            Self::CodeReview => cfg!(all(feature = "local_fs", not(feature = "lite"))),
             Self::NotificationsMailbox => FeatureFlag::HOANotifications.is_enabled(),
         }
     }

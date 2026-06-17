@@ -567,6 +567,8 @@ pub(crate) const VERTICAL_TABS_PANEL_POSITION_ID: &str = "workspace_view:vertica
 const TAB_CONTENT_POSITION_ID: &str = "workspace_view:tab_content";
 
 const WELCOME_TIPS_POSITION_ID: &str = "welcome_tips_pill";
+// Only used by the resource-center unread indicator, gated out in lite.
+#[cfg(not(feature = "lite"))]
 const ELLIPSE_SVG_PATH: &str = "bundled/svg/ellipse.svg";
 
 const AI_ASSISTANT_BUTTON_ID: &str = "workspace_view:ai_assistant_button";
@@ -20267,13 +20269,19 @@ impl Workspace {
                     .finish(),
             );
         } else {
-            let resource_center_closed = !self.current_workspace_state.is_resource_center_open;
-            if resource_center_closed && ContextFlag::WarpEssentials.is_enabled() {
-                target.add_child(
-                    Container::new(self.render_resource_center_button(appearance, ctx))
-                        .with_margin_left(TAB_BAR_PADDING_LEFT)
-                        .finish(),
-                );
+            // The resource center ("Warp Essentials") serves cloud-backed help
+            // content, so it is compiled out of lite builds.
+            #[cfg(not(feature = "lite"))]
+            {
+                let resource_center_closed =
+                    !self.current_workspace_state.is_resource_center_open;
+                if resource_center_closed && ContextFlag::WarpEssentials.is_enabled() {
+                    target.add_child(
+                        Container::new(self.render_resource_center_button(appearance, ctx))
+                            .with_margin_left(TAB_BAR_PADDING_LEFT)
+                            .finish(),
+                    );
+                }
             }
 
             target.add_child(
@@ -20662,6 +20670,7 @@ impl Workspace {
         SavePosition::new(Align::new(button).finish(), USER_AVATAR_BUTTON_POSITION_ID).finish()
     }
 
+    #[cfg(not(feature = "lite"))]
     fn render_resource_center_button(
         &self,
         appearance: &Appearance,
