@@ -62,7 +62,7 @@ const MAX_RECENT_REPOS_IN_MENU: usize = 10;
 
 /// Creates the root app menu bar
 pub fn menu_bar(ctx: &mut AppContext) -> MenuBar {
-    MenuBar::new(vec![
+    let menus = vec![
         make_new_app_menu(ctx),
         make_new_file_menu(ctx),
         make_new_edit_menu(ctx),
@@ -73,7 +73,22 @@ pub fn menu_bar(ctx: &mut AppContext) -> MenuBar {
         make_new_drive_menu(ctx),
         make_new_window_menu(),
         make_new_help_menu(),
-    ])
+    ];
+
+    // Prune items for disabled actions and drop any menu that empties out as a
+    // result (e.g. the AI and Drive menus in a lite build).
+    let menus = menus
+        .into_iter()
+        .filter_map(|mut menu| {
+            menu.menu_items = prune_menu_items(menu.menu_items);
+            menu.menu_items
+                .iter()
+                .any(|item| !matches!(item, MenuItem::Separator))
+                .then_some(menu)
+        })
+        .collect();
+
+    MenuBar::new(menus)
 }
 
 // Creates the app dock menu
@@ -101,9 +116,54 @@ fn custom_shortcut(action: CustomAction) -> Option<Keystroke> {
 fn default_name(action: CustomAction, ctx: &AppContext) -> String {
     ctx.description_for_custom_action(action.into(), bindings::MAC_MENUS_CONTEXT)
         .unwrap_or_else(|| {
+            // A missing description means the action has no enabled binding —
+            // e.g. a feature-gated AI/cloud action whose flag is off (as it
+            // always is in a lite build). Returning an empty name marks the
+            // item for removal by `prune_menu_items` before the menu is shown.
+            // In non-lite builds an unnamed action is still a bug, so keep the
+            // dev-time assert there.
+            #[cfg(not(feature = "lite"))]
             debug_assert!(false, "action should have a name: {action:?}");
-            "<NO DESCRIPTION>".into()
+            String::new()
         })
+}
+
+/// Remove menu items whose underlying action is disabled, identified by an
+/// empty name produced by [`default_name`]. Recurses into submenus and tidies
+/// up the separators that removal can leave dangling (leading, trailing, or
+/// consecutive). Submenu parents are kept even when currently empty, since some
+/// (e.g. "Open Recent") are populated lazily by their updater.
+fn prune_menu_items(items: Vec<MenuItem>) -> Vec<MenuItem> {
+    let mut kept: Vec<MenuItem> = Vec::with_capacity(items.len());
+    for item in items {
+        match item {
+            MenuItem::Custom(mut custom) => {
+                if let Some(submenu) = custom.submenu.take() {
+                    custom.submenu = Some(prune_menu_items(submenu));
+                } else if custom.properties.name.is_empty() {
+                    // Disabled leaf action — drop it.
+                    continue;
+                }
+                kept.push(MenuItem::Custom(custom));
+            }
+            other => kept.push(other),
+        }
+    }
+
+    // Collapse separators: drop any that are leading or follow another separator.
+    let mut cleaned: Vec<MenuItem> = Vec::with_capacity(kept.len());
+    for item in kept {
+        if matches!(item, MenuItem::Separator)
+            && (cleaned.is_empty() || matches!(cleaned.last(), Some(MenuItem::Separator)))
+        {
+            continue;
+        }
+        cleaned.push(item);
+    }
+    while matches!(cleaned.last(), Some(MenuItem::Separator)) {
+        cleaned.pop();
+    }
+    cleaned
 }
 
 fn non_updateable_custom_item(action: CustomAction, ctx: &AppContext) -> MenuItem {
